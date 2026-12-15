@@ -3,3 +3,12 @@
 
 main{padding-bottom:calc(4rem + var(--keyboard-inset,0px))}
 #work{scroll-margin-top:12px}
+
+.chapter-picker{display:grid;grid-template-columns: minmax(7rem,auto) minmax(0,1fr);align-items:center;gap:.45rem 1rem}
+.chapter-picker label{font-weight:850;font-size:1.04rem}.chapter-picker label small{display:block;font-size:.74rem;font-weight:600}
+.chapter-picker select{width:100%;min-width:0;text-overflow:ellipsis;border-color:#729787;font-weight:700}
+.chapter-meta{grid-column:1/-1}.chapter-meta p{margin:0;color:var(--muted);font-size:.92rem;overflow-wrap:anywhere}
+.chapter-meta a{display:inline-flex;align-items:center;min-height:44px;background:var(--wash);padding:.45rem .75rem;border-radius:.65rem;font-weight:800;text-decoration:none}
+#work textarea.answer{display:block;width:100%;max-width:38rem;resize:vertical;min-height:5rem;font:500 1rem/1.5 system-ui,sans-serif}
+.chapter-prompt{margin:0 0 .7rem;white-space:pre-wrap}
+@media(max-width:540px){.chapter-picker{grid-template-columns:minmax(0,1fr)}.chapter-meta{gap:.3rem}}

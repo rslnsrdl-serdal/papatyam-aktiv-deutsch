@@ -172,6 +172,57 @@ function makeCaseCards(rows){
   }
   return cards;
 }
+const workbookCache=read('pack');
+let workbook=workbookCache?.id && Array.isArray(workbookCache.qs) && workbookCache.qs.length && Array.isArray(workbookCache.patterns) && Array.isArray(workbookCache.notes)?workbookCache:null;
+function chapterPack(n){
+  const [title,pages,rule,diagram,example,translation,exercises]=studyData[n-1];
+  const section='Kapitel '+n+' · '+title;
+  return {id:'kapitel.'+n,chapter:n,name:section,pages,rule,diagram,example,translation,patterns:[],notes:[],
+    qs:exercises.map(([prompt,answer],i)=>({id:'kapitel.'+n+'.'+(i+1),n:i+1,section,prompt,
+      chapterCard:true,accepted:Array.isArray(answer)?answer:[answer],rule,chapter:n}))};
+}
+function sourceOptions(){
+  const select=$('studySource');
+  select.replaceChildren(element('option','Edatlar · öğretmenin alıştırmaları',{value:'workbook'}));
+  for(const [label,start,end] of studyGroups){
+    const group=element('optgroup',undefined,{label});
+    for(let n=start;n<=end;n++)group.append(element('option',n+'. '+studyData[n-1][0],{value:'kapitel-'+n}));
+    select.append(group);
+  }
+}
+function selectSource(value, save=true){
+  const n=Number(/^kapitel-(\d+)$/.exec(value)?.[1]);
+  if(value!=='workbook' && !(n>=1 && n<=studyData.length))value=workbook?'workbook':'kapitel-1';
+  const chapter=Number(value.slice(8));
+  $('studySource').value=value;
+  $('heroSubject').textContent=chapter?'Kapitel':'Edat';
+  $('heroKicker').textContent=chapter?'DEUTSCH LERNSTUDIO / 88 KAPITEL':'VERBEN MIT PRÄPOSITIONEN';
+  $('lessonLink').href=chapter?'studio.html?v=19#kapitel-'+chapter:'praepositionen30.html';
+  $('lessonLink').textContent=chapter?'Konu anlatımı →':'Edat dersleri →';
+  if(save){
+    write('source',value);
+    const url=new URL(location.href);url.hash=value==='workbook'?'':value;history.replaceState(null,'',url);
+  }
+  $('caseMode').hidden=!!chapter;
+  $('sheetSelect').hidden=!!chapter;
+  if(chapter){
+    const deck=chapterPack(chapter);
+    $('studySelection').textContent=deck.qs.length+' çalışma kartı · Kaynak sayfaları '+deck.pages;
+    $('importBox').open=false;
+    setPack(deck);
+  } else if(workbook){
+    $('studySelection').textContent=workbook.qs.length+' orijinal alıştırma · '+new Set(workbook.qs.map(q=>q.section)).size+' PDF bölümü';
+    $('importBox').open=false;
+    setPack(workbook);
+  }else{
+    pack=null;active=null;$('study').hidden=true;$('startToday').hidden=true;
+    $('studySelection').textContent='Öğretmen alıştırmalarını açmak için Excel dosyanı seç.';
+    $('importBox').open=true;
+  }
+}
+function normalizeChapter(v){
+  return normalize(v).replace(/[.!?]+$/,'').replace(/\s+([,;:])/g,'$1').replace(/\s*\/\s*/g,' / ');
+}
 function setPack(data){
   pack=data;
   const previous=read('progress.'+pack.id);
@@ -190,7 +241,7 @@ function setPack(data){
 }
 function buildQueue(restore=null) {
   const section=$('section').value, current=q=>!section || q.section===section;
-  $('section').disabled=mode==='daily';
+  $('section').disabled=false;
   if(mode==='daily'){
     ensureDaily();
     const byId=new Map(pack.qs.map(q=>[q.id,q]));
@@ -219,6 +270,14 @@ function updateStats(){
   } else $('progress').setAttribute('aria-label','Doğru çözülen alıştırmalar');
 }
 function renderRef(){
+  $('refTitle').textContent=pack.chapter?'Kural ve örnek':'Fiiller ve notlar';
+  $('notesBox').hidden=!!pack.chapter;
+  if(pack.chapter){
+    const rule=element('li',pack.rule), sample=element('li');
+    sample.append(element('div',pack.example,{lang:'de'}),element('small',pack.translation));
+    $('patternList').replaceChildren(rule,sample);
+    return;
+  }
   const section=$('section').value, current=q=>!section || q===section;
   $('patternList').replaceChildren(...pack.patterns.filter(r=>current(r.section)).map(r=>{
     const li=element('li');
@@ -232,7 +291,10 @@ function renderRef(){
   }));
 }
 function render(){
-  document.querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+  document.querySelectorAll('.mode').forEach(b=>{
+    b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+    if(b.dataset.mode==='ref')b.textContent=pack.chapter?'Kural ve örnek':'Fiiller ve notlar';
+  });
   updateStats();
   $('refs').hidden=mode!=='ref'; $('work').hidden=mode==='ref';
   if(mode==='ref'){renderRef();return;}
@@ -243,7 +305,7 @@ function render(){
   $('hint').open=false; $('hint').hidden=true; $('listen').hidden=true; $('listen').textContent='🔊 Almanca dinle'; $('check').disabled=false;
   const currentDaily=state.daily.ids.filter(id=>state.daily.attempted[id]).length;
   $('position').textContent=mode==='daily'?(active?'KART '+(currentDaily+1)+' / '+state.daily.ids.length:'BUGÜNKÜ DERS'):active?(index+1)+' / '+queue.length:'0 soru';
-  $('origin').textContent=active?(active.n?'Orijinal '+active.section+' · '+active.n:active.section):'';
+  $('origin').textContent=active?(active.n?(active.chapterCard?'':'Orijinal ')+active.section+' · '+active.n:active.section):'';
   $('prev').hidden=mode==='daily'; $('prev').disabled=index===0; $('next').disabled=!active;
   $('next').textContent=mode==='daily'?(queue.length===1?'Dersi bitir →':'Sonraki kart →'):index===queue.length-1?'Turu bitir →':'Sonraki →';
   if(mode==='daily' && active)$('next').disabled=true;
@@ -255,15 +317,24 @@ function render(){
     }else $('empty').textContent=mode==='mistakes'?'Tekrar edilecek yanlış yok.':'Bu bölümde alıştırma yok.';
     return;
   }
-  $('cardLabel').textContent=active.caseCard?'HÂLİ BUL':mode==='daily'?(state.schedule[active.id]?'TEKRAR · CÜMLEYİ TAMAMLA':'YENİ KART · CÜMLEYİ TAMAMLA'):'CÜMLEYİ TAMAMLA';
+  $('cardLabel').textContent=active.caseCard?'HÂLİ BUL':active.chapterCard?'ALMANCA CEVAPLA':mode==='daily'?(state.schedule[active.id]?'TEKRAR · CÜMLEYİ TAMAMLA':'YENİ KART · CÜMLEYİ TAMAMLA'):'CÜMLEYİ TAMAMLA';
   const line=$('sentence'); line.replaceChildren();
-  if(active.caseCard){
+  if(active.chapterCard){
+    line.removeAttribute('lang');
+    $('hint').hidden=!pack.diagram;$('hintText').textContent=pack.diagram;
+    const prompt=element('p',active.prompt,{class:'chapter-prompt'});
+    const response=element('textarea',undefined,{class:'answer',rows:'2',lang:'de','aria-label':'Almanca cevabın',placeholder:'Almanca cevabını yaz…',spellcheck:'false'});
+    response.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('answerForm').requestSubmit();}});
+    line.append(prompt,response); listInputs.push(response);
+  }else if(active.caseCard){
+    line.setAttribute('lang','de');
     $('origin').textContent=active.section;
     line.append(element('strong',active.form,{lang:'de'}),document.createTextNode(' '));
     const field=element('select',undefined,{'aria-label':'Hâli seç',lang:'tr'});
     field.append(element('option','Hâli seç',{value:''}),...['Dativ','Akkusativ'].map(v=>element('option',v,{value:v})));
     line.append(field);listInputs.push(field);
   }else{
+    line.setAttribute('lang','de');
     $('hint').hidden=!active.hint; $('hintText').textContent=active.hint||'';
     let cursor=0;
     for(const [i,match] of Array.from(active.prompt.matchAll(tokens())).entries()){
@@ -304,7 +375,7 @@ function fitAnswer(){
   cancelAnimationFrame(fitFrame);
   fitFrame=requestAnimationFrame(()=>{
     const input=document.activeElement;
-    const editing=input instanceof HTMLInputElement && input.matches('#sentence .answer');
+    const editing=input?.matches('#sentence .answer');
     const inset=editing && visual.scale===1?Math.max(0,innerHeight-visual.height):0;
     document.documentElement.style.setProperty('--keyboard-inset',inset+'px');
     if(!editing || visual.scale!==1)return;
@@ -321,33 +392,49 @@ $('sentence').addEventListener('focusout',fitAnswer);
 visual?.addEventListener('resize',fitAnswer,{passive:true});
 function grade(show=false){
   if(!active || reveal) return;
-  const expected=active.caseCard?[active.gram]:active.solution, values=listInputs.map(n=>n.value);
+  const expected=active.chapterCard?active.accepted:active.caseCard?[active.gram]:active.solution, values=listInputs.map(n=>n.value);
   const feedback=$('feedback');
   if(!show && values.some(v=>!v.trim())){
     feedback.replaceChildren(element('p','Önce bütün boşlukları doldur.'));
     feedback.classList.add('bad');feedback.hidden=false;
     listInputs[values.findIndex(v=>!v.trim())]?.focus();return;
   }
-  const hits=values.map((v,i)=>equivalent(v,expected[i])), ok=!show && hits.every(Boolean);
+  const hits=active.chapterCard?[expected.some(a=>normalizeChapter(values[0])===normalizeChapter(a))]:
+    values.map((v,i)=>equivalent(v,expected[i]));
+  const ok=!show && hits.every(Boolean);
   if(listInputs.includes(document.activeElement))document.activeElement.blur();
   reveal=true; $('check').disabled=true;
+  const priorReview=state.schedule[active.id];
   const record=active.caseCard?state.caseDone:state.done;
   record[active.id]=ok?'right':'wrong';
   recordReview(active,ok);
   if(mode==='daily')$('next').disabled=false;
   saveState();updateStats();
   listInputs.forEach((f,i)=>{if(!show && !hits[i])f.setAttribute('aria-invalid','true');});
-  feedback.replaceChildren(element('strong',ok?'Doğru.':show?'Çözüm (tekrara eklendi)':'Henüz değil. Tekrara eklendi.'));
+  feedback.replaceChildren(element('strong',ok?'Doğru.':show?'Çözüm (tekrara eklendi)':
+    active.chapterCard?'Örnek çözümden farklı. Başka doğru cevaplar da olabilir.':'Henüz değil. Tekrara eklendi.'));
   feedback.append(element('p','Cevap: '+expected.join(' / '),{lang:'de'}));
-  const complete=active.caseCard?active.example:active.completed;
-  if(complete) feedback.append(element('p',complete,{lang:'de'}));
+  const complete=active.chapterCard?expected[0]:active.caseCard?active.example:active.completed;
+  if(complete && !active.chapterCard) feedback.append(element('p',complete,{lang:'de'}));
   if(active.tr) feedback.append(element('p',active.tr));
-  if(active.rule) feedback.append(element('p',active.rule,{lang:'de'}));
-  const reason=active.caseCard?'Fiili, edatı ve hâli tek bir kalıp olarak hatırla.':explain(active);
+  if(active.rule) feedback.append(element('p',active.rule,{lang:active.chapterCard?'tr':'de'}));
+  const reason=active.chapterCard?'':active.caseCard?'Fiili, edatı ve hâli tek bir kalıp olarak hatırla.':explain(active);
   if(reason) feedback.append(element('p',reason));
   if(!active.caseCard){
     const days=state.schedule[active.id].due-today();
     feedback.append(element('p',days===1?'Bir sonraki planlı tekrar: yarın.':'Bir sonraki planlı tekrar: '+days+' gün sonra.'));
+  }
+  if(active.chapterCard && !ok && !show){
+    const card=active;
+    const accept=element('button','Cevabım da doğru',{type:'button'});
+    accept.onclick=()=>{
+      if(active!==card)return;
+      if(priorReview)state.schedule[card.id]=priorReview;else delete state.schedule[card.id];
+      state.done[card.id]='right';recordReview(card,true);saveState();updateStats();
+      accept.replaceWith(element('p','Cevabını doğru olarak kaydettim.'));
+      feedback.classList.remove('bad');
+    };
+    feedback.append(accept);
   }
   feedback.classList.toggle('bad',!ok);feedback.hidden=false;
   $('listen').hidden=!complete || !('speechSynthesis' in window);
@@ -355,7 +442,7 @@ function grade(show=false){
 $('answerForm').addEventListener('submit',e=>{e.preventDefault();grade();});
 $('show').addEventListener('click',()=>grade(true));
 $('listen').addEventListener('click',()=>{
-  const text=active?.caseCard?active?.example:active?.completed;
+  const text=active?.chapterCard?active.accepted[0]:active?.caseCard?active?.example:active?.completed;
   if(!text)return;
   const voices=speechSynthesis.getVoices().filter(v=>v.localService && /^de([-_]|$)/i.test(v.lang));
   const voice=voices.find(v=>v.lang.toLowerCase()==='de-de')??voices[0];
@@ -399,10 +486,10 @@ window.addEventListener('focus',()=>{
   ensureDaily();
   if(mode==='daily'){buildQueue();render();}else updateStats();
 });
-$('section').addEventListener('change',()=>{buildQueue();render();});
+$('section').addEventListener('change',()=>{if(mode==='daily')mode='all';buildQueue();render();});
 document.querySelectorAll('.mode').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.mode;if(mode==='daily')$('section').value='';buildQueue();render();}));
 $('reset').addEventListener('click',()=>{
-  if(!window.confirm('Bu dosyanın Edat Atölyesi ilerlemesi silinsin mi?'))return;
+  if(!window.confirm('Seçili bölümün atölye ilerlemesi silinsin mi?'))return;
   state={done:{},caseDone:{},last:null,schedule:{},daily:null,days:{}};saveState();buildQueue();render();
 });
 $('file').addEventListener('change',async e=>{
@@ -410,14 +497,16 @@ $('file').addEventListener('change',async e=>{
   e.target.disabled=true;message('Excel açılıyor…');
   try {
     const data=await readWorkbook(file);
-    saved=write('pack',data);
-    setPack(data);
+    workbook=data;saved=write('pack',data);
+    selectSource('workbook');
     message(data.name+' · '+data.qs.length+' soru açıldı.'+(saved?'':' Dosya veya ilerleme tarayıcıya kaydedilemedi.'));
     $('importBox').open=false;
   }catch(error){message(error instanceof RangeError?'Excel dosyası okunamadı.':error.message||'Excel dosyası okunamadı.');}
   finally{e.target.disabled=false;}
 });
-const cached=read('pack');
-if(cached?.id && Array.isArray(cached.qs) && cached.qs.length && Array.isArray(cached.patterns) && Array.isArray(cached.notes)){
-  setPack(cached);message(cached.name+' · '+cached.qs.length+' soru açık.');$('importBox').open=false;
-}
+sourceOptions();
+$('studySource').addEventListener('change',e=>selectSource(e.target.value));
+const hashSource=location.hash.slice(1);
+if(workbook)message(workbook.name+' · '+workbook.qs.length+' soru açık.');
+selectSource(/^kapitel-\d+$/.test(hashSource)?hashSource:read('source')||(workbook?'workbook':'kapitel-1'),false);
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(/^kapitel-\d+$/.test(v))selectSource(v,false);});
