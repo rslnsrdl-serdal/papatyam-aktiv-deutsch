@@ -98,7 +98,56 @@ async function readWorkbook(file) {
   return {id,name:file.name,qs,patterns:patternRows,notes:noteRows};
 }
 
-let pack=null, state=null, mode='all', index=0, queue=[], caseCards=[], active=null, reveal=false, listInputs=[], saved=true;
+const intervals=[1,3,7,14,30,45];
+function today() {
+  const d=new Date(); return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
+}
+function ensureDaily(){
+  const day=today();
+  if(state.daily?.day===day) return;
+  const due=pack.qs.filter(q=>state.schedule[q.id]?.due<=day);
+  due.sort((a,b)=>Number(state.done[b.id]==='wrong')-Number(state.done[a.id]==='wrong') ||
+    state.schedule[a.id].due-state.schedule[b.id].due);
+  const fresh=pack.qs.filter(q=>!state.schedule[q.id]);
+  const newCount=Math.min(6,fresh.length,Math.max(due.length>=10?1:0,10-due.length));
+  state.daily={day,ids:[...due.slice(0,10-newCount),...fresh.slice(0,newCount)].map(q=>q.id),attempted:{}};
+  saveState();
+}
+function recordReview(q,ok){
+  ensureDaily();
+  const day=today();
+  state.days[day]=true;
+  if(q.caseCard) return;
+  const old=state.schedule[q.id];
+  if(!ok){
+    state.schedule[q.id]={level:0,due:day+1,last:day};
+  } else if(!old || old.due<=day){
+    const level=Math.min(intervals.length,(old?.level||0)+1);
+    state.schedule[q.id]={level,due:day+intervals[level-1],last:day};
+  } else if(!old.level){
+    state.schedule[q.id]={level:1,due:day+1,last:day};
+  }
+  if(state.daily.ids.includes(q.id))state.daily.attempted[q.id]=true;
+}
+function drawDashboard(){
+  ensureDaily();
+  const day=today(), daily=state.daily, total=daily.ids.length, left=daily.ids.filter(id=>!daily.attempted[id]).length;
+  $('dailyCount').textContent=(total-left)+' / '+total;
+  const due=pack.qs.filter(q=>state.schedule[q.id]?.due<=day).length;
+  if(left) $('dailyNote').textContent=left+' kart kaldı';
+  else if(total) $('dailyNote').textContent=due?'Ders tamam · '+due+' ek tekrar':'Bugünün dersi tamam';
+  else {
+    const next=Math.min(...pack.qs.map(q=>state.schedule[q.id]?.due??Infinity));
+    $('dailyNote').textContent=next===day+1?'Sonraki tekrar yarın':Number.isFinite(next)&&next>day?'Sonraki tekrar '+(next-day)+' gün sonra':'Bugün tekrar yok';
+  }
+  let end=state.days[day]?day:day-1,count=0;
+  while(state.days[end]){count++;end--;}
+  $('streak').textContent=count+' gün';
+  $('solid').textContent=String(pack.qs.filter(q=>(state.schedule[q.id]?.level||0)>=3).length);
+  $('startToday').hidden=false;
+  $('startToday').firstChild.textContent=left?(total===left?'Bugünkü derse başla ':'Kaldığın yerden devam et '):'Bugünkü dersi gör ';
+}
+let pack=null, state=null, mode='daily', index=0, queue=[], caseCards=[], active=null, reveal=false, listInputs=[], saved=true;
 function read(key) {try{return JSON.parse(localStorage.getItem(rootKey+key));}catch{return null;}}
 function write(key,value) {try{localStorage.setItem(rootKey+key,JSON.stringify(value));return true;}catch{return false;}}
 function saveState(){
@@ -126,21 +175,35 @@ function makeCaseCards(rows){
 function setPack(data){
   pack=data;
   const previous=read('progress.'+pack.id);
-  state={done:previous?.done??{},caseDone:previous?.caseDone??{},last:previous?.last??null};
+  state={done:previous?.done??{},caseDone:previous?.caseDone??{},last:previous?.last??null,
+    schedule:previous?.schedule??{},daily:previous?.daily??null,days:previous?.days??{}};
+  if(!previous?.schedule) for(const q of pack.qs) {
+    if(state.done[q.id])state.schedule[q.id]={level:0,due:today(),last:today()-1};
+  }
+  ensureDaily();
   caseCards=makeCaseCards(pack.patterns).map((r,i)=>({...r,id:'case.'+i,caseCard:true}));
   $('section').replaceChildren(element('option','Tümü',{value:''}),...Array.from(new Set(pack.qs.map(q=>q.section)),v=>element('option',v,{value:v})));
-  mode='all';
+  mode='daily';
   $('study').hidden=false;
   buildQueue(state.last);
   render();
 }
 function buildQueue(restore=null) {
   const section=$('section').value, current=q=>!section || q.section===section;
+  $('section').disabled=mode==='daily';
+  if(mode==='daily'){
+    ensureDaily();
+    const byId=new Map(pack.qs.map(q=>[q.id,q]));
+    queue=state.daily.ids.filter(id=>!state.daily.attempted[id]).map(id=>byId.get(id)).filter(Boolean);
+    index=0;
+    return;
+  }
   queue=(mode==='case'?caseCards:mode==='mistakes'?[...pack.qs,...caseCards]:pack.qs).filter(current);
   if(mode==='mistakes') queue=queue.filter(q=>(q.caseCard?state.caseDone:state.done)[q.id]==='wrong');
   index=Math.max(0,queue.findIndex(q=>q.id===restore));
 }
 function updateStats(){
+  drawDashboard();
   const qs=pack.qs;
   const correct=qs.filter(q=>state.done[q.id]==='right').length, wrong=qs.filter(q=>state.done[q.id]==='wrong').length;
   const cases=caseCards.filter(q=>state.caseDone[q.id]==='right').length;
@@ -148,6 +211,12 @@ function updateStats(){
   $('stats').textContent=correct+' / '+qs.length+' doğru · '+(wrong+caseWrong)+' tekrar'+(mode==='case'?' · Hâl: '+cases+' / '+caseCards.length:'');
   $('progress').max=mode==='case'?Math.max(1,caseCards.length):qs.length;
   $('progress').value=mode==='case'?cases:correct;
+  if(mode==='daily'){
+    const ids=state.daily.ids, complete=ids.filter(id=>state.daily.attempted[id]).length;
+    $('progress').max=Math.max(1,ids.length);
+    $('progress').value=complete;
+    $('progress').setAttribute('aria-label','Bugünkü dersin ilerlemesi');
+  } else $('progress').setAttribute('aria-label','Doğru çözülen alıştırmalar');
 }
 function renderRef(){
   const section=$('section').value, current=q=>!section || q===section;
@@ -169,14 +238,24 @@ function render(){
   if(mode==='ref'){renderRef();return;}
   active=queue[index]??null;
   reveal=false; listInputs=[];
-  $('answerForm').hidden=!active; $('empty').hidden=!!active;
+  $('answerForm').hidden=!active; $('empty').hidden=!!active; $('emptyNote').hidden=true;
   $('feedback').hidden=true; $('feedback').replaceChildren();
   $('hint').open=false; $('hint').hidden=true; $('listen').hidden=true; $('listen').textContent='🔊 Almanca dinle'; $('check').disabled=false;
-  $('position').textContent=active?(index+1)+' / '+queue.length:'0 soru';
+  const currentDaily=state.daily.ids.filter(id=>state.daily.attempted[id]).length;
+  $('position').textContent=mode==='daily'?(active?'KART '+(currentDaily+1)+' / '+state.daily.ids.length:'BUGÜNKÜ DERS'):active?(index+1)+' / '+queue.length:'0 soru';
   $('origin').textContent=active?(active.n?'Orijinal '+active.section+' · '+active.n:active.section):'';
-  $('prev').disabled=index===0; $('next').disabled=!active;
-  $('next').textContent=index===queue.length-1?'Turu bitir →':'Sonraki →';
-  if(!active){$('empty').textContent=mode==='mistakes'?'Tekrar edilecek yanlış yok.':'Bu bölümde alıştırma yok.';return;}
+  $('prev').hidden=mode==='daily'; $('prev').disabled=index===0; $('next').disabled=!active;
+  $('next').textContent=mode==='daily'?(queue.length===1?'Dersi bitir →':'Sonraki kart →'):index===queue.length-1?'Turu bitir →':'Sonraki →';
+  if(mode==='daily' && active)$('next').disabled=true;
+  if(!active){
+    if(mode==='daily'){
+      $('empty').textContent=state.daily.ids.length?'Bugünkü ders tamam.':'Bugün planlı tekrar yok.';
+      $('emptyNote').textContent='Yeni tekrarlar zamanı geldiğinde burada açılır. Şimdi “Yanlışlarım” ya da “Tüm sorular” ile devam edebilirsin.';
+      $('emptyNote').hidden=false;
+    }else $('empty').textContent=mode==='mistakes'?'Tekrar edilecek yanlış yok.':'Bu bölümde alıştırma yok.';
+    return;
+  }
+  $('cardLabel').textContent=active.caseCard?'HÂLİ BUL':mode==='daily'?(state.schedule[active.id]?'TEKRAR · CÜMLEYİ TAMAMLA':'YENİ KART · CÜMLEYİ TAMAMLA'):'CÜMLEYİ TAMAMLA';
   const line=$('sentence'); line.replaceChildren();
   if(active.caseCard){
     $('origin').textContent=active.section;
@@ -224,6 +303,8 @@ function grade(show=false){
   reveal=true; $('check').disabled=true;
   const record=active.caseCard?state.caseDone:state.done;
   record[active.id]=ok?'right':'wrong';
+  recordReview(active,ok);
+  if(mode==='daily')$('next').disabled=false;
   saveState();updateStats();
   listInputs.forEach((f,i)=>{if(!show && !hits[i])f.setAttribute('aria-invalid','true');});
   feedback.replaceChildren(element('strong',ok?'Doğru.':show?'Çözüm (tekrara eklendi)':'Henüz değil. Tekrara eklendi.'));
@@ -234,6 +315,10 @@ function grade(show=false){
   if(active.rule) feedback.append(element('p',active.rule,{lang:'de'}));
   const reason=active.caseCard?'Fiili, edatı ve hâli tek bir kalıp olarak hatırla.':explain(active);
   if(reason) feedback.append(element('p',reason));
+  if(!active.caseCard){
+    const days=state.schedule[active.id].due-today();
+    feedback.append(element('p',days===1?'Bir sonraki planlı tekrar: yarın.':'Bir sonraki planlı tekrar: '+days+' gün sonra.'));
+  }
   feedback.classList.toggle('bad',!ok);feedback.hidden=false;
   $('listen').hidden=!complete || !('speechSynthesis' in window);
 }
@@ -266,14 +351,30 @@ function move(delta){
 }
 $('prev').addEventListener('click',()=>move(-1));
 $('next').addEventListener('click',()=>{
+  if(mode==='daily'){
+    if(!reveal)return;
+    buildQueue();render();
+    if(active)listInputs[0]?.focus();else $('empty').focus();
+    return;
+  }
   if($('answerForm').hidden && active){render();listInputs[0]?.focus();return;}
   move(1);
 });
+$('startToday').addEventListener('click',()=>{
+  mode='daily';$('section').value='';buildQueue();render();
+  $('work').scrollIntoView({block:'start'});
+  if(active)listInputs[0]?.focus({preventScroll:true});else $('empty').focus({preventScroll:true});
+});
+window.addEventListener('focus',()=>{
+  if(!pack||state.daily.day===today())return;
+  ensureDaily();
+  if(mode==='daily'){buildQueue();render();}else updateStats();
+});
 $('section').addEventListener('change',()=>{buildQueue();render();});
-document.querySelectorAll('.mode').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.mode;buildQueue();render();}));
+document.querySelectorAll('.mode').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.mode;if(mode==='daily')$('section').value='';buildQueue();render();}));
 $('reset').addEventListener('click',()=>{
   if(!window.confirm('Bu dosyanın Edat Atölyesi ilerlemesi silinsin mi?'))return;
-  state={done:{},caseDone:{},last:null};saveState();buildQueue();render();
+  state={done:{},caseDone:{},last:null,schedule:{},daily:null,days:{}};saveState();buildQueue();render();
 });
 $('file').addEventListener('change',async e=>{
   const file=e.target.files[0]; e.target.value=''; if(!file)return;
