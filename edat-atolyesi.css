@@ -12,3 +12,5 @@ main{padding-bottom:calc(4rem + var(--keyboard-inset,0px))}
 #work textarea.answer{display:block;width:100%;max-width:38rem;resize:vertical;min-height:5rem;font:500 1rem/1.5 system-ui,sans-serif}
 .chapter-prompt{margin:0 0 .7rem;white-space:pre-wrap}
 @media(max-width:540px){.chapter-picker{grid-template-columns:minmax(0,1fr)}.chapter-meta{gap:.3rem}}
+
+#drillMode[aria-pressed=true]{background:#f8eaca;border-color:#ad8039}

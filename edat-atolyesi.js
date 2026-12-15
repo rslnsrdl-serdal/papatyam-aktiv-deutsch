@@ -177,9 +177,14 @@ let workbook=workbookCache?.id && Array.isArray(workbookCache.qs) && workbookCac
 function chapterPack(n){
   const [title,pages,rule,diagram,example,translation,exercises]=studyData[n-1];
   const section='Kapitel '+n+' · '+title;
+  const taskBank=typeof extendedChapterExercises==='undefined'?[]:(extendedChapterExercises[n]??[]);
+  const detailed=taskBank.map((x,i)=>({id:'kapitel.'+n+'.drill.'+(i+1),n:i+1,section,
+    prompt:x.prompt,chapterCard:true,accepted:x.answers,rule,chapter:n,deep:true,kind:x.kind,
+    why:x.why,tip:x.tip}));
+  const starter=exercises.map(([prompt,answer],i)=>({id:'kapitel.'+n+'.'+(i+1),n:detailed.length+i+1,section,prompt,
+    chapterCard:true,accepted:Array.isArray(answer)?answer:[answer],rule,chapter:n}));
   return {id:'kapitel.'+n,chapter:n,name:section,pages,rule,diagram,example,translation,patterns:[],notes:[],
-    qs:exercises.map(([prompt,answer],i)=>({id:'kapitel.'+n+'.'+(i+1),n:i+1,section,prompt,
-      chapterCard:true,accepted:Array.isArray(answer)?answer:[answer],rule,chapter:n}))};
+    detailedCount:detailed.length,qs:[...detailed,...starter]};
 }
 function sourceOptions(){
   const select=$('studySource');
@@ -197,7 +202,7 @@ function selectSource(value, save=true){
   $('studySource').value=value;
   $('heroSubject').textContent=chapter?'Kapitel':'Edat';
   $('heroKicker').textContent=chapter?'DEUTSCH LERNSTUDIO / 88 KAPITEL':'VERBEN MIT PRÄPOSITIONEN';
-  $('lessonLink').href=chapter?'studio.html?v=19#kapitel-'+chapter:'praepositionen30.html';
+  $('lessonLink').href=chapter?'studio.html?v=20#kapitel-'+chapter:'praepositionen30.html';
   $('lessonLink').textContent=chapter?'Konu anlatımı →':'Edat dersleri →';
   if(save){
     write('source',value);
@@ -207,7 +212,7 @@ function selectSource(value, save=true){
   $('sheetSelect').hidden=!!chapter;
   if(chapter){
     const deck=chapterPack(chapter);
-    $('studySelection').textContent=deck.qs.length+' çalışma kartı · Kaynak sayfaları '+deck.pages;
+    $('studySelection').textContent=deck.detailedCount+' ayrıntılı alıştırma · '+deck.qs.length+' kart toplam · Kaynak s. '+deck.pages;
     $('importBox').open=false;
     setPack(deck);
   } else if(workbook){
@@ -227,16 +232,16 @@ function setPack(data){
   pack=data;
   const previous=read('progress.'+pack.id);
   state={done:previous?.done??{},caseDone:previous?.caseDone??{},last:previous?.last??null,
-    schedule:previous?.schedule??{},daily:previous?.daily??null,days:previous?.days??{}};
+    schedule:previous?.schedule??{},daily:previous?.daily??null,days:previous?.days??{},drillLast:previous?.drillLast??null};
   if(!previous?.schedule) for(const q of pack.qs) {
     if(state.done[q.id])state.schedule[q.id]={level:0,due:today(),last:today()-1};
   }
   ensureDaily();
   caseCards=makeCaseCards(pack.patterns).map((r,i)=>({...r,id:'case.'+i,caseCard:true}));
   $('section').replaceChildren(element('option','Tümü',{value:''}),...Array.from(new Set(pack.qs.map(q=>q.section)),v=>element('option',v,{value:v})));
-  mode='daily';
+  mode=data.detailedCount?'drill':'daily';
   $('study').hidden=false;
-  buildQueue(state.last);
+  buildQueue(mode==='drill'?state.drillLast:state.last);
   render();
 }
 function buildQueue(restore=null) {
@@ -249,7 +254,7 @@ function buildQueue(restore=null) {
     index=0;
     return;
   }
-  queue=(mode==='case'?caseCards:mode==='mistakes'?[...pack.qs,...caseCards]:pack.qs).filter(current);
+  queue=(mode==='case'?caseCards:mode==='mistakes'?[...pack.qs,...caseCards]:mode==='drill'?pack.qs.filter(q=>q.deep):pack.qs).filter(current);
   if(mode==='mistakes') queue=queue.filter(q=>(q.caseCard?state.caseDone:state.done)[q.id]==='wrong');
   index=Math.max(0,queue.findIndex(q=>q.id===restore));
 }
@@ -262,7 +267,11 @@ function updateStats(){
   $('stats').textContent=correct+' / '+qs.length+' doğru · '+(wrong+caseWrong)+' tekrar'+(mode==='case'?' · Hâl: '+cases+' / '+caseCards.length:'');
   $('progress').max=mode==='case'?Math.max(1,caseCards.length):qs.length;
   $('progress').value=mode==='case'?cases:correct;
-  if(mode==='daily'){
+  if(mode==='drill'){
+    const deck=pack.qs.filter(q=>q.deep), correctDrill=deck.filter(q=>state.done[q.id]==='right').length;
+    $('progress').max=Math.max(1,deck.length);$('progress').value=correctDrill;
+    $('progress').setAttribute('aria-label','Ayrıntılı alıştırmalardaki ilerleme');
+  }else if(mode==='daily'){
     const ids=state.daily.ids, complete=ids.filter(id=>state.daily.attempted[id]).length;
     $('progress').max=Math.max(1,ids.length);
     $('progress').value=complete;
@@ -291,6 +300,7 @@ function renderRef(){
   }));
 }
 function render(){
+  $('drillMode').hidden=!pack.detailedCount;
   document.querySelectorAll('.mode').forEach(b=>{
     b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
     if(b.dataset.mode==='ref')b.textContent=pack.chapter?'Kural ve örnek':'Fiiller ve notlar';
@@ -317,15 +327,26 @@ function render(){
     }else $('empty').textContent=mode==='mistakes'?'Tekrar edilecek yanlış yok.':'Bu bölümde alıştırma yok.';
     return;
   }
-  $('cardLabel').textContent=active.caseCard?'HÂLİ BUL':active.chapterCard?'ALMANCA CEVAPLA':mode==='daily'?(state.schedule[active.id]?'TEKRAR · CÜMLEYİ TAMAMLA':'YENİ KART · CÜMLEYİ TAMAMLA'):'CÜMLEYİ TAMAMLA';
+  $('cardLabel').textContent=active.caseCard?'HÂLİ BUL':active.kind==='blank'?'BOŞLUĞU DOLDUR':active.deep?'CÜMLEYİ KUR / DÖNÜŞTÜR':active.chapterCard?'ALMANCA CEVAPLA':mode==='daily'?(state.schedule[active.id]?'TEKRAR · CÜMLEYİ TAMAMLA':'YENİ KART · CÜMLEYİ TAMAMLA'):'CÜMLEYİ TAMAMLA';
   const line=$('sentence'); line.replaceChildren();
   if(active.chapterCard){
     line.removeAttribute('lang');
-    $('hint').hidden=!pack.diagram;$('hintText').textContent=pack.diagram;
-    const prompt=element('p',active.prompt,{class:'chapter-prompt'});
-    const response=element('textarea',undefined,{class:'answer',rows:'2',lang:'de','aria-label':'Almanca cevabın',placeholder:'Almanca cevabını yaz…',spellcheck:'false'});
-    response.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('answerForm').requestSubmit();}});
-    line.append(prompt,response); listInputs.push(response);
+    const clue=active.tip||pack.diagram;
+    $('hint').hidden=!clue;$('hintText').textContent=clue||'';
+    const prompt=element('p',undefined,{class:'chapter-prompt'});
+    let response;
+    if(active.kind==='blank'){
+      const [before,after]=active.prompt.split('___');
+      response=element('input',undefined,{type:'text',class:'answer',lang:'de','aria-label':'Boşluğa gelecek Almanca kelime veya ifade',placeholder:'…',spellcheck:'false',autocomplete:'off'});
+      prompt.append(document.createTextNode(before),response,document.createTextNode(after));
+      line.append(prompt);
+    }else{
+      prompt.textContent=active.prompt;
+      response=element('textarea',undefined,{class:'answer',rows:'2',lang:'de','aria-label':'Almanca cevabın',placeholder:'Almanca cevabını yaz…',spellcheck:'false'});
+      response.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('answerForm').requestSubmit();}});
+      line.append(prompt,response);
+    }
+    listInputs.push(response);
   }else if(active.caseCard){
     line.setAttribute('lang','de');
     $('origin').textContent=active.section;
@@ -352,6 +373,7 @@ function render(){
     line.append(document.createTextNode(active.prompt.slice(cursor)));
   }
   if(mode==='all'){state.last=active.id;saveState();}
+  if(mode==='drill'){state.drillLast=active.id;saveState();}
 }
 function explain(q){
   if(q.why) return q.why;
@@ -408,6 +430,7 @@ function grade(show=false){
   const record=active.caseCard?state.caseDone:state.done;
   record[active.id]=ok?'right':'wrong';
   recordReview(active,ok);
+  if(mode==='drill')state.drillLast=queue[index+1]?.id??null;
   if(mode==='daily')$('next').disabled=false;
   saveState();updateStats();
   listInputs.forEach((f,i)=>{if(!show && !hits[i])f.setAttribute('aria-invalid','true');});
@@ -415,16 +438,18 @@ function grade(show=false){
     active.chapterCard?'Örnek çözümden farklı. Başka doğru cevaplar da olabilir.':'Henüz değil. Tekrara eklendi.'));
   feedback.append(element('p','Cevap: '+expected.join(' / '),{lang:'de'}));
   const complete=active.chapterCard?expected[0]:active.caseCard?active.example:active.completed;
-  if(complete && !active.chapterCard) feedback.append(element('p',complete,{lang:'de'}));
+  if(active.kind==='blank')feedback.append(element('p',active.prompt.replace('___',()=>expected[0])));
+  else if(complete && !active.chapterCard) feedback.append(element('p',complete,{lang:'de'}));
   if(active.tr) feedback.append(element('p',active.tr));
-  if(active.rule) feedback.append(element('p',active.rule,{lang:active.chapterCard?'tr':'de'}));
+  if(active.why)feedback.append(element('p',active.why,{lang:'tr'}));
+  else if(active.rule)feedback.append(element('p',active.rule,{lang:active.chapterCard?'tr':'de'}));
   const reason=active.chapterCard?'':active.caseCard?'Fiili, edatı ve hâli tek bir kalıp olarak hatırla.':explain(active);
   if(reason) feedback.append(element('p',reason));
   if(!active.caseCard){
     const days=state.schedule[active.id].due-today();
     feedback.append(element('p',days===1?'Bir sonraki planlı tekrar: yarın.':'Bir sonraki planlı tekrar: '+days+' gün sonra.'));
   }
-  if(active.chapterCard && !ok && !show){
+  if(active.chapterCard && active.kind!=='blank' && !ok && !show){
     const card=active;
     const accept=element('button','Cevabım da doğru',{type:'button'});
     accept.onclick=()=>{
@@ -455,6 +480,7 @@ function move(delta){
   if(n<0)return;
   if(n>=queue.length){
     if(mode==='all'){state.last=null;saveState();}
+    if(mode==='drill'){state.drillLast=null;saveState();}
     if(mode==='mistakes') buildQueue();
     else index=0;
     if(mode==='mistakes' && !queue.length){render();focusCard();return;}
@@ -487,7 +513,7 @@ window.addEventListener('focus',()=>{
   if(mode==='daily'){buildQueue();render();}else updateStats();
 });
 $('section').addEventListener('change',()=>{if(mode==='daily')mode='all';buildQueue();render();});
-document.querySelectorAll('.mode').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.mode;if(mode==='daily')$('section').value='';buildQueue();render();}));
+document.querySelectorAll('.mode').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.mode;if(mode==='daily')$('section').value='';buildQueue(mode==='drill'?state.drillLast:null);render();}));
 $('reset').addEventListener('click',()=>{
   if(!window.confirm('Seçili bölümün atölye ilerlemesi silinsin mi?'))return;
   state={done:{},caseDone:{},last:null,schedule:{},daily:null,days:{}};saveState();buildQueue();render();
