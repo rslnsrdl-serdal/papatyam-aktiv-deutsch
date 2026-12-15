@@ -49,7 +49,54 @@ const bookWorkspace=(()=>{
  function normalizedRange(name){
   return name.normalize('NFKC').match(/^\s*(\d+)\s*[-–—]\s*(\d+)\s*\.pdf$/i)?.slice(1).map(Number).join('-');
  }
+ const partnerPages=[
+  [1,8,28,29,'Cümle dizilişi'],[9,13,40,41,'Gerçek dışı koşullar'],[14,19,60,61,'Passiv'],
+  [20,30,84,85,'Edatlar'],[36,40,108,109,'Zamanlar'],[47,54,144,145,'İsim ve zamir çekimi'],
+  [55,58,156,157,'Sıfat çekimi'],[70,72,186,187,'İlgi cümleleri'],[82,86,226,227,'Cümle dönüştürme']
+ ];
+ const speakingTrackChapters=[[],[1],[2],[3],[4],[6],[7],[11],[12],[13],[13],[14],[15],[16],[18],[20],[33],[33],[33],[34,35],[39],[52],[55],[55],[55],[55],[57],[61],[70],[72],[73],[74],[76],[76],[77],[78],[80]];
+ const speakingPages=[[232,2,4],[233,5,7],[234,8,10],[235,11,13],[236,14,16],[237,17,20],
+  [238,20,20],[239,21,24],[240,24,26],[241,27,29],[242,29,31],[243,32,34],[244,35,37]];
+ const appendix=[[245,'Cümlede sözcük sırası'],[246,'Hâle göre edatlar'],[247,'Edata göre kalıplar'],
+  [252,'Alfabetik kalıplar'],[255,'Dativ, Genitiv ve iki Akkusativ isteyen fiiller'],[258,'Düzensiz fiiller · ünlü değişimi'],
+  [261,'Düzensiz fiiller · alfabetik'],[310,'Konu dizini · ilk sayfa'],[311,'Konu dizini · ikinci sayfa']];
+ function standardized(name){
+  return String(name??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+   .replace(/\s*\(\d+\)(?=\.pdf$)/,'').replace(/\s+/g,' ').trim();
+ }
+ function combinedSource(){
+  const f=files.get('combined'); return f&&standardized(f.name)==='sprechtraining text und losungen.pdf'?f:null;
+ }
+ function speakingSource(){
+  const f=files.get('speaking');return f&&standardized(f.name)==='sprechtraining text.pdf'?f:null;
+ }
+ function references(){
+  const refs=[];
+  const selected=partnerPages.find(([a,b])=>chapter>=a&&chapter<=b);
+  if(selected)refs.push({title:'Bu Kapitel için Partnerarbeit',note:'İki eşin farklı sayfayı açıp ötekinin görevini görmeden çalışması için.',pages:[['Sayfa A · '+selected[2],selected[2],'book'],['Sayfa B · '+selected[3],selected[3],'book']]});
+  refs.push({title:'Partnerseiten · 9 eşli çalışma',note:'Kitaptaki A ve B sayfaları. Sayfalar, yerel kitap PDF’lerin içinden açılır.',
+   pages:partnerPages.flatMap(([a,b,x,y,t],i)=>[[String(i+1)+'A · '+t,x,'book'],[String(i+1)+'B · '+t,y,'book']])});
+  const tracksForChapter=speakingTrackChapters.map((ids,i)=>ids.includes(chapter)?i+1:null).filter(Boolean);
+  if(tracksForChapter.length)refs.push({title:'Bu Kapitel için Sprechtraining',note:'Ses dosyasını Lernstudio’da, çalışma metnini burada açabilirsin.',
+   pages:speakingPages.filter(([,a,b])=>tracksForChapter.some(id=>id>=a&&id<=b)).map(([page,a,b])=>['Metin s. '+page+' · Audio '+a+(a===b?'':'–'+b),page,'book'])});
+  refs.push({title:'Sprechtraining · 13 sayfa',note:'Orijinal konuşma metinleri. Sprechtraining text.pdf veya birleşik dosya yerel olarak bağlı olmalı.',
+   pages:speakingPages.map(([page,a,b])=>['s. '+page+' · Audio '+a+(a===b?'':'–'+b),page,'book'])});
+  refs.push({title:'Ek tablolar ve konu dizini',note:'Kitabın Anhang sayfaları. Açmak için Sprechtraining text und Lösungen.pdf birleşik dosyasını bağla.',
+   pages:appendix.map(([page,label])=>['s. '+page+' · '+label,page,'book'])});
+  return refs;
+ }
+ function openReference(page){
+  const found=originalTarget(page);
+  if(found){showPdf(found);return '';}
+  return page>=245?'Önce Birleşik kaynak PDF’yi Lernstudio’da bağla: Sprechtraining text und Lösungen.pdf.':
+        page>=232?'Önce Sprechtraining text.pdf veya birleşik PDF’yi Lernstudio’da bağla.':
+        'Önce bu sayfanın kitap PDF’ini bağla.';
+ }
  function originalTarget(printed){
+  if(printed>=232&&printed<=312){
+   const f=combinedSource()||(printed<=244?speakingSource():null);
+   if(f)return {file:f,page:printed-231};
+  }
   for(const span of ranges){
    const [start,end]=span.split('-').map(Number),scan=printed-1;
    if(scan>=start&&scan<=end){
@@ -91,7 +138,7 @@ const bookWorkspace=(()=>{
   const srcPage=el('select',undefined,{'aria-label':'Kitap sayfası'});
   for(let n=first;n<=last;n++)srcPage.append(el('option','Kitap s. '+n,{value:String(n)}));
   const all=el('option','Kitabın başka bir sayfası…',{value:'other'});srcPage.append(all);
-  const optional=el('input',undefined,{type:'number',min:'2',max:'236','aria-label':'Başka bir basılı kitap sayfası',value:String(first)});
+  const optional=el('input',undefined,{type:'number',min:'2',max:'312','aria-label':'Başka bir basılı kitap sayfası',value:String(first)});
   optional.hidden=true;
   srcPage.onchange=()=>{optional.hidden=srcPage.value!=='other';};
   const keyPage=el('select',undefined,{'aria-label':'Çözüm anahtarı PDF sayfası'});
@@ -106,22 +153,22 @@ const bookWorkspace=(()=>{
   const key=el('input',undefined,{class:'book-file',type:'file',accept:'.pdf,application/pdf','aria-label':'Lösungen PDF'});
   const srcl=el('label','Altı kitap parçası (1–40, …, 196–235)');srcl.append(src);
   const keyl=el('label','Lösungen.pdf');keyl.append(key);
-  setup.append(srcl,keyl,el('a','Farklı adlandırılmış kaynağı Lernstudio’da yönet →',{href:'studio.html?v=21#sourceCenter'}));
+  setup.append(srcl,keyl,el('a','Farklı adlandırılmış kaynağı Lernstudio’da yönet →',{href:'studio.html?v=22#sourceCenter'}));
   function statusFiles(){
    const available=ranges.filter(s=>files.has('original:'+s)).length;
-   status.textContent=available+' / '+ranges.length+' kitap parçası bağlı · Çözüm anahtarı '+(files.has('answers')?'bağlı':'bağlı değil');
+   status.textContent=available+' / '+ranges.length+' kitap parçası bağlı · Çözüm anahtarı '+(files.has('answers')||combinedSource()?'bağlı':'bağlı değil');
   }
   open1.onclick=()=>{
    const page=Number(srcPage.value==='other'?optional.value:srcPage.value);
-   if(!Number.isInteger(page)||page<2||page>236){status.textContent='2 ile 236 arasında bir basılı sayfa gir.';return;}
+   if(!Number.isInteger(page)||page<2||page>312){status.textContent='2 ile 312 arasında bir basılı sayfa gir.';return;}
    if(!showPdf(originalTarget(page))){
     setup.open=true;status.textContent='Basılı '+page+'. sayfanın PDF’i bu tarayıcıda bağlı değil.';
    }
   };
   open2.onclick=()=>{
-   const f=files.get('answers');
+   const f=files.get('answers')||combinedSource();
    if(!f){setup.open=true;status.textContent='Önce Lösungen.pdf dosyasını seç.';return;}
-   showPdf({file:f,page:Number(keyPage.value)});
+   showPdf({file:f,page:Number(keyPage.value)+(files.has('answers')?0:33)});
   };
   src.onchange=async()=>{
    await ensureDb();
@@ -193,8 +240,9 @@ const bookWorkspace=(()=>{
   const section=get('bookStudy'),toggle=get('bookToggle');
   if(!section||!toggle)return;
   toggle.hidden=!n;
+  ensureDb();
   if(!n){section.hidden=true;toggle.setAttribute('aria-expanded','false');}
   else if(!section.hidden)render();
  }
- return {choose};
+ return {choose,references,openReference};
 })();

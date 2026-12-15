@@ -24,3 +24,34 @@ main{padding-bottom:calc(4rem + var(--keyboard-inset,0px))}
 .book-small{font-size:.87rem}
 .book-file{display:block;max-width:100%;font-size:.9rem;margin:.5rem 0}
 .book-source :focus-visible{outline:3px solid #914819;outline-offset:2px}
+
+.guide-open{font-weight:800;color:#124a36;background:#e6f0e2;border-color:#98b3a5}
+#grammarGuide{width:min(54rem,calc(100% - 1.4rem));max-height:calc(100% - 1.5rem);max-height:calc(100dvh - 1.5rem);padding:0;border:1px solid #aebfb2;border-radius:1.05rem;background:#fffdf5;color:var(--ink);box-shadow:0 12px 50px #173a2850}
+#grammarGuide[open]{display:flex;flex-direction:column;overflow:hidden}
+#grammarGuide::backdrop{background:#102c23aa}
+.guide-head{background:#123d32;color:#fff8e6;padding:clamp(.65rem,2.4vw,1.3rem);flex:none}
+.guide-title-row{display:flex;justify-content:space-between;align-items:flex-start;gap:.45rem}
+.guide-title-row h2{margin:0 0 .45rem;font:600 clamp(1.45rem,5vw,2.4rem)/1.1 Georgia,serif}
+.guide-kicker{font-size:.64rem;letter-spacing:.13em;color:#d4e4cd;font-weight:800;margin:0 0 .28rem}
+.guide-tabs{display:flex;flex-wrap:wrap;gap:.35rem;margin:.25rem 0 .45rem}
+.guide-tabs button{font-size:.9rem;min-height:40px;padding:.32rem .62rem}
+.guide-tabs button[aria-pressed=true]{background:#f7d88e;border-color:#f7d88e;font-weight:800}
+.guide-close{min-width:4.7rem;background:transparent;color:inherit;border-color:#80aa95}
+#guideSearch{width:100%;border:1px solid #aac2b2;border-radius:.55rem;min-height:44px;padding:.45rem .7rem;background:#fffdf6;color:#172e27;font-size:1rem}
+#guideScroll{overflow:auto;overscroll-behavior:contain;padding:0 clamp(.6rem,2.8vw,1.3rem) 1rem}
+.guide-count{color:#49665a;font-size:.81rem;padding:.65rem .1rem .25rem}
+.guide-entry{border:1px solid var(--line);border-radius:.7rem;padding:.58rem .7rem;margin:.55rem 0;background:#fffdf8}
+.guide-entry[open]{border-color:#86a398}
+.guide-entry summary{min-height:32px;cursor:pointer;font-weight:800;color:#144d39}
+.guide-body{padding:.1rem 0 .4rem}
+.guide-table-wrap{overflow:auto;max-width:100%;margin:.65rem 0}
+.guide-table{width:100%;border-collapse:collapse;font-size:.84rem;min-width:28rem}
+.guide-table caption{text-align:left;font-weight:800;color:#225846;margin:.2rem 0}
+.guide-table td,.guide-table th{vertical-align:top;padding:.34rem .45rem}
+.guide-table thead th{background:#e8f1e5;color:#184d39}
+.guide-notes{padding-left:1.15rem;font-size:.9rem}
+.guide-notes li{margin:.35rem 0}
+.guide-example{border-left:3px solid #d5a255;padding:.45rem .65rem;background:#f8eed7;margin:.65rem 0}
+.guide-inline{display:flex;flex-wrap:wrap;align-items:center;gap:.42rem}
+.guide-inline a{font-weight:800}
+@media(max-width:540px){#grammarGuide{width:calc(100% - .7rem);max-height:calc(100dvh - .8rem)}.guide-table{min-width:23rem}.guide-tabs button{font-size:.79rem;min-height:42px}.guide-head{padding:.65rem}.guide-close{min-height:40px}}

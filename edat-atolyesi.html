@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light"><title>PAPATYAM · Edat Atölyesi</title>
-<link rel="stylesheet" href="edat-atolyesi.css?v=6"><script src="kapitel-daten.js?v=2" defer></script><script src="kapitel-uebungen.js?v=2" defer></script><script src="kitap-indeks.js?v=1" defer></script><script src="kitap-calisma.js?v=1" defer></script><script src="edat-atolyesi.js?v=6" defer></script></head>
+<link rel="stylesheet" href="edat-atolyesi.css?v=7"><script src="kapitel-daten.js?v=2" defer></script><script src="kapitel-uebungen.js?v=3" defer></script><script src="kitap-indeks.js?v=1" defer></script><script src="kitap-calisma.js?v=2" defer></script><script src="gramer-rehber-daten.js?v=1" defer></script><script src="gramer-rehber.js?v=1" defer></script><script src="edat-atolyesi.js?v=7" defer></script></head>
 <body><main>
 <nav class="topbar"><a href="./"><span aria-hidden="true">✿</span> PAPATYAM</a><span>AKTIV DEUTSCH</span></nav>
 <header class="hero">
@@ -13,7 +13,7 @@
 <section class="box chapter-picker" aria-label="Çalışma bölümü">
   <label for="studySource">Bölüm <small>88 Kapitel ve edat çalışması</small></label>
   <select id="studySource" aria-describedby="studySelection"></select>
-  <div class="row spread chapter-meta"><p id="studySelection" aria-live="polite"></p><a id="lessonLink" href="studio.html?v=21">Konu anlatımı →</a><button type="button" class="sun" id="bookToggle" aria-controls="bookStudy" aria-expanded="false" hidden>Kitaptan çalış →</button></div>
+  <div class="row spread chapter-meta"><p id="studySelection" aria-live="polite"></p><a id="lessonLink" href="studio.html?v=22">Konu anlatımı →</a><button type="button" class="guide-open" data-guide-open>Gramer rehberi</button><button type="button" class="sun" id="bookToggle" aria-controls="bookStudy" aria-expanded="false" hidden>Kitaptan çalış →</button></div>
 </section>
 <details id="importBox" class="box"><summary>Öğretmen PDF’leri için Excel dosyan</summary><p>Başlamak için PAPATYAM Excel’ini bir kez seç. Çalışırken tablo değil, kartlar açılır. Dosya ve ilerlemen bu tarayıcıda kalır.</p><input class="file" id="file" type="file" accept=".xlsx"><label class="pick" for="file">Excel dosyası seç</label><p id="fileStatus" role="status" class="muted"></p></details>
 <section id="study" hidden aria-label="Çalışma">
@@ -28,14 +28,22 @@
 <div class="row spread"><span class="badge" id="position"></span><span id="origin" class="muted"></span></div>
 <h2 id="empty" tabindex="-1" hidden></h2><p id="emptyNote" class="muted" hidden></p>
 <form id="answerForm"><p class="cardLabel" id="cardLabel" tabindex="-1">CÜMLEYİ TAMAMLA</p><div class="sentence" id="sentence" lang="de"></div>
-<div class="row"><button id="check" type="submit" class="primary">Kontrol et</button><button type="button" id="show">Cevabı göster</button><button type="button" id="listen" hidden>🔊 Almanca dinle</button></div></form>
+<div class="row"><button id="check" type="submit" class="primary">Kontrol et</button><button type="button" id="show">Cevabı göster</button><button type="button" class="guide-open" data-guide-open>Rehber</button><button type="button" id="listen" hidden>🔊 Almanca dinle</button></div></form>
 <details id="hint" hidden><summary>İpucu</summary><p id="hintText"></p></details>
 <div id="feedback" class="feedback" tabindex="-1" role="status" hidden></div>
 <div class="row spread"><button id="prev" type="button">← Önceki</button><button id="next" type="button">Sonraki →</button></div>
 </section>
 <section id="refs" class="box" hidden><h2 id="refTitle">Fiiller ve notlar</h2><ol class="reference" id="patternList"></ol><details id="notesBox"><summary>PDF kenar notları</summary><ul class="reference" id="noteList"></ul></details></section>
-<details class="box"><summary>Artikel rehberi ve ilerleme ayarı</summary>
+<details class="box"><summary>Hızlı artikel tablosu ve ilerleme ayarı</summary><button type="button" class="guide-open" data-guide-open>Tam gramer rehberini aç</button>
 <p>Örnek: <span lang="de">der Bruder → mit meinem Bruder (Dativ) / auf meinen Bruder warten (Akkusativ)</span>.</p>
 <div class="scroll"><table><thead><tr><th scope="col">Artikel</th><th scope="col">Akkusativ</th><th scope="col">Dativ</th></tr></thead><tbody><tr><th scope="row">der</th><td>den / meinen</td><td>dem / meinem</td></tr><tr><th scope="row">die</th><td>die / meine</td><td>der / meiner</td></tr><tr><th scope="row">das</th><td>das / mein</td><td>dem / meinem</td></tr><tr><th scope="row">die (çoğul)</th><td>die / meine</td><td>den / meinen (isme gerekirse -n)</td></tr></tbody></table></div>
 <p class="muted">Bu işlem yalnızca seçili bölümün atölyedeki ilerlemesini siler.</p><button id="reset" type="button">Bu bölümün ilerlemesini sıfırla</button></details>
-</section></main></body></html>
+</section></main>
+<dialog id="grammarGuide" aria-labelledby="guideTitle">
+ <header class="guide-head">
+  <div class="guide-title-row"><div><p class="guide-kicker">PAPATYAM · ALMANCA</p><h2 id="guideTitle" tabindex="-1">Gramer Rehberi</h2></div><form method="dialog"><button class="guide-close" aria-label="Rehberi kapat">Kapat ×</button></form></div>
+  <div class="guide-tabs" aria-label="Rehber bölümü"><button type="button" data-guide-view="tables" aria-pressed="true">Hızlı tablolar</button><button type="button" data-guide-view="chapters" aria-pressed="false">88 Kapitel</button><button type="button" data-guide-view="book" aria-pressed="false">Kitap ekleri</button></div>
+  <label class="sr" for="guideSearch">Gramerde ara</label><input id="guideSearch" type="search" placeholder="Örn. Dativ, Genitiv, sıfat, Passiv…" autocomplete="off">
+ </header>
+ <div id="guideScroll"><div id="guideCount" class="guide-count" role="status"></div><div id="guideContent"></div></div>
+</dialog></body></html>

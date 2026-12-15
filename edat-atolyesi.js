@@ -203,7 +203,7 @@ function selectSource(value, save=true){
   if(typeof bookWorkspace!=='undefined')bookWorkspace.choose(chapter);
   $('heroSubject').textContent=chapter?'Kapitel':'Edat';
   $('heroKicker').textContent=chapter?'DEUTSCH LERNSTUDIO / 88 KAPITEL':'VERBEN MIT PRÄPOSITIONEN';
-  $('lessonLink').href=chapter?'studio.html?v=21#kapitel-'+chapter:'praepositionen30.html';
+  $('lessonLink').href=chapter?'studio.html?v=22#kapitel-'+chapter:'praepositionen30.html';
   $('lessonLink').textContent=chapter?'Konu anlatımı →':'Edat dersleri →';
   if(save){
     write('source',value);
