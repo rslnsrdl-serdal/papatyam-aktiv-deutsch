@@ -290,6 +290,35 @@ function explain(q){
   if(/Akk/i.test(rule)) return 'Bu kalıp Akkusativ alır. Belirli artikelde yalnızca eril tekil değişir: der → den.';
   return '';
 }
+// Navigation never focuses an editor. The keyboard only opens after the user
+// chooses a blank, not when the next card is rendered.
+function focusCard(){
+  const target=active && !$('answerForm').hidden?$('cardLabel'):$('empty').hidden?$('feedback'):$('empty');
+  target.focus({preventScroll:true});
+  $('work').scrollIntoView({block:'start',behavior:'instant'});
+}
+const visual=window.visualViewport;
+let fitFrame=0;
+function fitAnswer(){
+  if(!visual)return;
+  cancelAnimationFrame(fitFrame);
+  fitFrame=requestAnimationFrame(()=>{
+    const input=document.activeElement;
+    const editing=input instanceof HTMLInputElement && input.matches('#sentence .answer');
+    const inset=editing && visual.scale===1?Math.max(0,innerHeight-visual.height):0;
+    document.documentElement.style.setProperty('--keyboard-inset',inset+'px');
+    if(!editing || visual.scale!==1)return;
+    const field=input.getBoundingClientRect();
+    const label=$('cardLabel').getBoundingClientRect();
+    const top=visual.offsetTop+14, bottom=visual.offsetTop+visual.height-14;
+    const start=field.bottom-label.top<=bottom-top?label.top:field.top;
+    if(start<top)window.scrollBy(0,Math.floor(start-top));
+    else if(field.bottom>bottom)window.scrollBy(0,Math.ceil(field.bottom-bottom));
+  });
+}
+$('sentence').addEventListener('focusin',fitAnswer);
+$('sentence').addEventListener('focusout',fitAnswer);
+visual?.addEventListener('resize',fitAnswer,{passive:true});
 function grade(show=false){
   if(!active || reveal) return;
   const expected=active.caseCard?[active.gram]:active.solution, values=listInputs.map(n=>n.value);
@@ -300,6 +329,7 @@ function grade(show=false){
     listInputs[values.findIndex(v=>!v.trim())]?.focus();return;
   }
   const hits=values.map((v,i)=>equivalent(v,expected[i])), ok=!show && hits.every(Boolean);
+  if(listInputs.includes(document.activeElement))document.activeElement.blur();
   reveal=true; $('check').disabled=true;
   const record=active.caseCard?state.caseDone:state.done;
   record[active.id]=ok?'right':'wrong';
@@ -340,30 +370,29 @@ function move(delta){
     if(mode==='all'){state.last=null;saveState();}
     if(mode==='mistakes') buildQueue();
     else index=0;
-    if(mode==='mistakes' && !queue.length){render();return;}
+    if(mode==='mistakes' && !queue.length){render();focusCard();return;}
     $('feedback').replaceChildren(element('strong','Tur tamamlandı.'),element('p',mode==='all'?'Yanlışların varsa “Yanlışlarım” sekmesinde yeniden çözebilirsin.':'Turun başına dönerek yeniden çalışabilirsin.'));
     $('feedback').classList.remove('bad');$('feedback').hidden=false;
     $('answerForm').hidden=true;$('hint').hidden=true;
     $('next').textContent='Yeniden başla →';
-    return;
+    focusCard();return;
   }
-  index=n;render();listInputs[0]?.focus();
+  index=n;render();focusCard();
 }
 $('prev').addEventListener('click',()=>move(-1));
 $('next').addEventListener('click',()=>{
   if(mode==='daily'){
     if(!reveal)return;
     buildQueue();render();
-    if(active)listInputs[0]?.focus();else $('empty').focus();
+    focusCard();
     return;
   }
-  if($('answerForm').hidden && active){render();listInputs[0]?.focus();return;}
+  if($('answerForm').hidden && active){render();focusCard();return;}
   move(1);
 });
 $('startToday').addEventListener('click',()=>{
   mode='daily';$('section').value='';buildQueue();render();
-  $('work').scrollIntoView({block:'start'});
-  if(active)listInputs[0]?.focus({preventScroll:true});else $('empty').focus({preventScroll:true});
+  focusCard();
 });
 window.addEventListener('focus',()=>{
   if(!pack||state.daily.day===today())return;
