@@ -14,3 +14,13 @@ main{padding-bottom:calc(4rem + var(--keyboard-inset,0px))}
 @media(max-width:540px){.chapter-picker{grid-template-columns:minmax(0,1fr)}.chapter-meta{gap:.3rem}}
 
 #drillMode[aria-pressed=true]{background:#f8eaca;border-color:#ad8039}
+
+.book-source{border-top:5px solid #126047;background:#fffdf6;scroll-margin-top:12px}
+.book-source select,.book-source button{margin:.12rem 0}
+.book-row{display:flex;flex-wrap:wrap;gap:.45rem .7rem;align-items:center;margin:.45rem 0}
+.book-row label{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.book-answer{display:block;width:100%;border:1px solid #729787;border-radius:.65rem;background:#fffefa;padding:.65rem;min-height:6rem;color:#153a2c;resize:vertical;font:1rem/1.5 system-ui,sans-serif}
+.book-status{min-height:1.55rem;color:var(--muted);margin:.35rem 0}
+.book-small{font-size:.87rem}
+.book-file{display:block;max-width:100%;font-size:.9rem;margin:.5rem 0}
+.book-source :focus-visible{outline:3px solid #914819;outline-offset:2px}

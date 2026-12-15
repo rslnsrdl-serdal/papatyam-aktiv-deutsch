@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light"><title>PAPATYAM · Edat Atölyesi</title>
-<link rel="stylesheet" href="edat-atolyesi.css?v=5"><script src="kapitel-daten.js?v=1" defer></script><script src="kapitel-uebungen.js?v=1" defer></script><script src="edat-atolyesi.js?v=5" defer></script></head>
+<link rel="stylesheet" href="edat-atolyesi.css?v=6"><script src="kapitel-daten.js?v=2" defer></script><script src="kapitel-uebungen.js?v=2" defer></script><script src="kitap-indeks.js?v=1" defer></script><script src="kitap-calisma.js?v=1" defer></script><script src="edat-atolyesi.js?v=6" defer></script></head>
 <body><main>
 <nav class="topbar"><a href="./"><span aria-hidden="true">✿</span> PAPATYAM</a><span>AKTIV DEUTSCH</span></nav>
 <header class="hero">
@@ -13,7 +13,7 @@
 <section class="box chapter-picker" aria-label="Çalışma bölümü">
   <label for="studySource">Bölüm <small>88 Kapitel ve edat çalışması</small></label>
   <select id="studySource" aria-describedby="studySelection"></select>
-  <div class="row spread chapter-meta"><p id="studySelection" aria-live="polite"></p><a id="lessonLink" href="studio.html?v=20">Konu anlatımı →</a></div>
+  <div class="row spread chapter-meta"><p id="studySelection" aria-live="polite"></p><a id="lessonLink" href="studio.html?v=21">Konu anlatımı →</a><button type="button" class="sun" id="bookToggle" aria-controls="bookStudy" aria-expanded="false" hidden>Kitaptan çalış →</button></div>
 </section>
 <details id="importBox" class="box"><summary>Öğretmen PDF’leri için Excel dosyan</summary><p>Başlamak için PAPATYAM Excel’ini bir kez seç. Çalışırken tablo değil, kartlar açılır. Dosya ve ilerlemen bu tarayıcıda kalır.</p><input class="file" id="file" type="file" accept=".xlsx"><label class="pick" for="file">Excel dosyası seç</label><p id="fileStatus" role="status" class="muted"></p></details>
 <section id="study" hidden aria-label="Çalışma">

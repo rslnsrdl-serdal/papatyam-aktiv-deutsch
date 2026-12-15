@@ -175,13 +175,13 @@ function makeCaseCards(rows){
 const workbookCache=read('pack');
 let workbook=workbookCache?.id && Array.isArray(workbookCache.qs) && workbookCache.qs.length && Array.isArray(workbookCache.patterns) && Array.isArray(workbookCache.notes)?workbookCache:null;
 function chapterPack(n){
-  const [title,pages,rule,diagram,example,translation,exercises]=studyData[n-1];
+  const [title,pages,rule,diagram,example,translation,exercises,,revision]=studyData[n-1];
   const section='Kapitel '+n+' · '+title;
   const taskBank=typeof extendedChapterExercises==='undefined'?[]:(extendedChapterExercises[n]??[]);
-  const detailed=taskBank.map((x,i)=>({id:'kapitel.'+n+'.drill.'+(i+1),n:i+1,section,
+  const detailed=taskBank.map((x,i)=>({id:'kapitel.'+n+'.drill.'+(i+1)+(x.rev?'.'+x.rev:''),n:i+1,section,
     prompt:x.prompt,chapterCard:true,accepted:x.answers,rule,chapter:n,deep:true,kind:x.kind,
     why:x.why,tip:x.tip}));
-  const starter=exercises.map(([prompt,answer],i)=>({id:'kapitel.'+n+'.'+(i+1),n:detailed.length+i+1,section,prompt,
+  const starter=exercises.map(([prompt,answer],i)=>({id:'kapitel.'+n+'.'+(i+1)+(revision?'.'+revision:''),n:detailed.length+i+1,section,prompt,
     chapterCard:true,accepted:Array.isArray(answer)?answer:[answer],rule,chapter:n}));
   return {id:'kapitel.'+n,chapter:n,name:section,pages,rule,diagram,example,translation,patterns:[],notes:[],
     detailedCount:detailed.length,qs:[...detailed,...starter]};
@@ -200,9 +200,10 @@ function selectSource(value, save=true){
   if(value!=='workbook' && !(n>=1 && n<=studyData.length))value=workbook?'workbook':'kapitel-1';
   const chapter=Number(value.slice(8));
   $('studySource').value=value;
+  if(typeof bookWorkspace!=='undefined')bookWorkspace.choose(chapter);
   $('heroSubject').textContent=chapter?'Kapitel':'Edat';
   $('heroKicker').textContent=chapter?'DEUTSCH LERNSTUDIO / 88 KAPITEL':'VERBEN MIT PRÄPOSITIONEN';
-  $('lessonLink').href=chapter?'studio.html?v=20#kapitel-'+chapter:'praepositionen30.html';
+  $('lessonLink').href=chapter?'studio.html?v=21#kapitel-'+chapter:'praepositionen30.html';
   $('lessonLink').textContent=chapter?'Konu anlatımı →':'Edat dersleri →';
   if(save){
     write('source',value);
