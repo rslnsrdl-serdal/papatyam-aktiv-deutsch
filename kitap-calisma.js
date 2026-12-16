@@ -73,13 +73,13 @@ const bookWorkspace=(()=>{
  function references(){
   const refs=[];
   const selected=partnerPages.find(([a,b])=>chapter>=a&&chapter<=b);
-  if(selected)refs.push({title:'Bu Kapitel için Partnerarbeit',note:'İki eşin farklı sayfayı açıp ötekinin görevini görmeden çalışması için.',pages:[['Sayfa A · '+selected[2],selected[2],'book'],['Sayfa B · '+selected[3],selected[3],'book']]});
-  refs.push({title:'Partnerseiten · 9 eşli çalışma',note:'Kitaptaki A ve B sayfaları. Sayfalar, yerel kitap PDF’lerin içinden açılır.',
+  if(selected)refs.push({progressKind:'partner',title:'Bu Kapitel için Partnerarbeit',note:'İki eşin farklı sayfayı açıp ötekinin görevini görmeden çalışması için.',pages:[['Sayfa A · '+selected[2],selected[2],'book'],['Sayfa B · '+selected[3],selected[3],'book']]});
+  refs.push({progressKind:'partner',title:'Partnerseiten · 9 eşli çalışma',note:'Kitaptaki A ve B sayfaları. Sayfalar, yerel kitap PDF’lerin içinden açılır.',
    pages:partnerPages.flatMap(([a,b,x,y,t],i)=>[[String(i+1)+'A · '+t,x,'book'],[String(i+1)+'B · '+t,y,'book']])});
   const tracksForChapter=speakingTrackChapters.map((ids,i)=>ids.includes(chapter)?i+1:null).filter(Boolean);
-  if(tracksForChapter.length)refs.push({title:'Bu Kapitel için Sprechtraining',note:'Ses dosyasını Lernstudio’da, çalışma metnini burada açabilirsin.',
+  if(tracksForChapter.length)refs.push({progressKind:'speaking',title:'Bu Kapitel için Sprechtraining',note:'Ses dosyasını Lernstudio’da, çalışma metnini burada açabilirsin.',
    pages:speakingPages.filter(([,a,b])=>tracksForChapter.some(id=>id>=a&&id<=b)).map(([page,a,b])=>['Metin s. '+page+' · Audio '+a+(a===b?'':'–'+b),page,'book'])});
-  refs.push({title:'Sprechtraining · 13 sayfa',note:'Orijinal konuşma metinleri. Sprechtraining text.pdf veya birleşik dosya yerel olarak bağlı olmalı.',
+  refs.push({progressKind:'speaking',title:'Sprechtraining · 13 sayfa',note:'Orijinal konuşma metinleri. Sprechtraining text.pdf veya birleşik dosya yerel olarak bağlı olmalı.',
    pages:speakingPages.map(([page,a,b])=>['s. '+page+' · Audio '+a+(a===b?'':'–'+b),page,'book'])});
   refs.push({title:'Ek tablolar ve konu dizini',note:'Kitabın Anhang sayfaları. Açmak için Sprechtraining text und Lösungen.pdf birleşik dosyasını bağla.',
    pages:appendix.map(([page,label])=>['s. '+page+' · '+label,page,'book'])});

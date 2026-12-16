@@ -55,3 +55,10 @@ main{padding-bottom:calc(4rem + var(--keyboard-inset,0px))}
 .guide-inline{display:flex;flex-wrap:wrap;align-items:center;gap:.42rem}
 .guide-inline a{font-weight:800}
 @media(max-width:540px){#grammarGuide{width:calc(100% - .7rem);max-height:calc(100dvh - .8rem)}.guide-table{min-width:23rem}.guide-tabs button{font-size:.79rem;min-height:42px}.guide-head{padding:.65rem}.guide-close{min-height:40px}}
+
+.guide-coverage{background:#edf4e9;border:1px solid #c1ceb9;border-radius:.65rem;padding:.45rem .65rem;margin-top:.7rem}
+.guide-coverage summary{cursor:pointer;color:#153e30}
+.guide-coverage-list{margin:.5rem 0}
+.guide-coverage-list dt{font-weight:750;margin:.5rem 0 .1rem}
+.guide-coverage-list dd{margin:0}
+.guide-coverage-list ul{margin:.2rem 0 .5rem;padding-left:1.15rem;line-height:1.5}
