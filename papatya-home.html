@@ -71,6 +71,7 @@
 
 .p2-waste-home{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:15px;line-height:1.55}.waste-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;vertical-align:middle;border:1px solid rgba(0,0,0,.15)}.waste-date{font-weight:bold;color:var(--accent);white-space:nowrap;margin-left:10px}.waste-row .small{font-size:12px}.waste-row button{font-size:12px;min-height:36px}.waste-calendar-day{box-shadow:inset 0 -3px 0 #53aa65}
 
+.football-live{width:100%;min-height:180px;background:#fff;border-radius:12px;overflow:hidden}.football-live iframe{display:block;width:100%;height:900px;border:0;background:#fff}.football-actions{margin-top:0;justify-content:flex-end}.football-actions button,.football-actions a{margin:2px}.view#sport .status a{color:var(--blue)}@media(max-width:600px){.football-live iframe{height:850px}.football-actions{justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -94,7 +95,7 @@
 <section id="school" class="view"><div class="panel"><div class="section-head"><h2>Haftalık ders programı</h2><button id="schoolEditBtn" class="primary" type="button">Düzenle</button></div><div id="schoolTabs" class="school-tabs"></div><div id="schoolEditor"></div><div class="school-wrap" id="schoolTableWrap"></div><div id="schoolEditOptions" class="buttons hidden"><button id="schoolAddRow" type="button">Ders saati ekle</button><button id="schoolRemoveRow" type="button">Son boş satırı kaldır</button></div><p class="status" id="schoolHint">Program tekrar eden haftalık dersleri gösterir. Tatiller ve değişiklikler otomatik bilinmez.</p></div></section>
 <section id="sport" class="view"><div class="grid">
 <div class="col full"><div class="panel club-banner"><div><p class="small">C-JUNIOREN</p><h2>⚽ FC Gütersloh II</h2><p id="sportNext" class="sport-next">Resmî fikstür ve sonuçlar</p></div><a id="clubOfficial" class="p2-button primary" target="_blank" rel="noopener noreferrer">Güncel maçları aç ↗</a></div></div>
-<div class="col full"><div class="panel"><div class="section-head"><h2>Güncel maçlar ve sonuçlar</h2><a id="clubOfficialAlt" class="p2-button" target="_blank" rel="noopener noreferrer">FUSSBALL.DE ↗</a></div><div id="footballLive"><p class="muted">Maçlar ve sonuçlar doğrudan FUSSBALL.DE takım sayfasından görüntülenir. Panelde eski maç listesi veya elle girilen skor gösterilmez.</p><p class="status">Sayfa içi otomatik gösterim için FUSSBALL.DE'nin takıma özel resmî widget kodu gerekiyor.</p></div></div></div>
+<div class="col full"><div class="panel"><div class="section-head"><h2>Güncel maçlar ve sonuçlar</h2><div class="buttons football-actions"><button id="footballRefresh" type="button">↻ Yenile</button><a id="clubOfficialAlt" class="p2-button" target="_blank" rel="noopener noreferrer">FUSSBALL.DE ↗</a></div></div><p class="status" id="footballStatus" role="status">FUSSBALL.DE resmî canlı veri modülü · Açıldığında güncellenir.</p><div id="footballLive" class="football-live"></div><p class="status">Kaynak: FUSSBALL.DE. Fikstür ve sonuçlar sağlayıcıdan alınır; skorlar elle girilmez. Bölüm açıkken 5 dakikada bir yeniden yüklenir. Modül FUSSBALL.DE ile doğrudan bağlantı kurar (IP ve tarayıcı bilgisi gibi bağlantı verileri sağlayıcıya ulaşabilir); aile notlarına, fotoğraflara ve bu panelin yerel depolamasına erişmesi engellenir. <a href="https://www.fussball.de/privacy" target="_blank" rel="noopener noreferrer">Gizlilik bilgileri ↗</a>. Eski iPad'de modül açılmazsa yukarıdaki resmî takım bağlantısını kullan.</p></div></div>
 </div></section>
 <section id="kitchen" class="view"><div class="grid">
 <div class="col"><div class="panel"><h2>Haftalık yemek planı</h2><div id="mealPlan"></div><p class="status">Her hafta tekrar kullanılabilir; kendi menünü yaz.</p></div></div>
@@ -337,7 +338,7 @@ function idleStart(){
 idleCover.addEventListener('touchend',function(e){idleWake(e);},false);
 idleCover.addEventListener('click',function(e){idleWake(e);},false);
 ['touchstart','mousedown','keydown','scroll'].forEach(function(ev){document.addEventListener(ev,idleTouch,true);});
-function idleEditing(){var target=document.activeElement,tag=target&&target.tagName;return (schoolEditing&&$('school').classList.contains('active'))||tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||$('modalMask').classList.contains('show')||$('settings').classList.contains('active')||timerEnd>0||(x&&x.timers&&x.timers.some(function(t){return t.end>Date.now();}));}
+function idleEditing(){var target=document.activeElement,tag=target&&target.tagName;return (schoolEditing&&$('school').classList.contains('active'))||tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(tag==='IFRAME'&&$('sport').classList.contains('active'))||$('modalMask').classList.contains('show')||$('settings').classList.contains('active')||timerEnd>0||(x&&x.timers&&x.timers.some(function(t){return t.end>Date.now();}));}
 setInterval(function(){if(idleActive||!data.idle.enabled||document.hidden)return;if(idleEditing()){idleLast=Date.now();return;}if(Date.now()-idleLast>=Number(data.idle.delay)*1000)idleStart();},1000);
 document.addEventListener('visibilitychange',function(){if(document.hidden&&idleActive){idleWake();}else idleLast=Date.now();});
 $('idleModeBtn').onclick=idleStart;$('idlePreview').onclick=idleStart;
@@ -364,11 +365,43 @@ function makeButton(label,fn,cls){var b=el('button',cls||'',label);b.type='butto
 function makeEmpty(box,msg){box.appendChild(el('p','empty',msg));}
 function p2row(box,title,meta,badge){var row=el('div','p2-compact-row'),info=el('div');info.appendChild(el('b','',title));if(meta)info.appendChild(el('div','small',meta));row.appendChild(info);if(badge)row.appendChild(el('div','p2-count',badge));box.appendChild(row);return row;}
 $('clubOfficial').href=clubUrl;$('clubOfficialAlt').href=clubUrl;
+/* The official third-party script runs inside an opaque-origin sandbox,
+   isolated from the family dashboard and its localStorage. */
+var footballLoadedAt=0,footballWasOpen=false,footballRefreshMs=300000;
+function footballMarkup(){
+ return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer-when-downgrade"><style>html,body{margin:0;padding:0;width:100%;min-height:100%;background:#fff;font:15px Arial,sans-serif;color:#19191e}p{padding:12px;margin:0}</style><scr'+'ipt type="text/javascript" src="https://www.fussball.de/widgets.js"></scr'+'ipt></head><body><div class="fussballde_widget" data-id="8ec02ef1-713d-4115-b35f-efedad1e5ecf" data-type="team-matches" style="width:100%"></div><noscript><p>JavaScript ist erforderlich.</p></noscript></body></html>';
+}
+function syncFootball(force){
+ var active=$('sport').classList.contains('active')&&!document.hidden;
+ if(!active){footballWasOpen=false;return;}
+ var fresh=Date.now()-footballLoadedAt;
+ if(force||!footballLoadedAt||(!footballWasOpen&&fresh>=60000)||fresh>=footballRefreshMs){
+  var frame=document.createElement('iframe');
+  frame.title='FC Gütersloh II · FUSSBALL.DE maçlar ve sonuçlar';
+  frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');
+  frame.setAttribute('referrerpolicy','no-referrer-when-downgrade');
+  frame.setAttribute('scrolling','yes');
+  frame.id='footballWidget';
+  if(!('srcdoc' in frame)){
+   $('footballStatus').textContent='Eski tarayıcı bu modülü desteklemiyor. Resmî FUSSBALL.DE bağlantısını kullan.';
+   return;
+  }
+  frame.srcdoc=footballMarkup();
+  clear($('footballLive'));$('footballLive').appendChild(frame);
+  footballLoadedAt=Date.now();
+  var time=new Date(footballLoadedAt);
+  $('footballStatus').textContent='Modül yenileme: '+pad(time.getHours())+':'+pad(time.getMinutes())+' · Veriler FUSSBALL.DE tarafından sağlanır.';
+ }
+ footballWasOpen=true;
+}
 function renderSport(){
  var home=$('homeMatch');
- if(home.firstChild)return;
- var direct=link(clubUrl,'p2-button');direct.textContent='Güncel maçlar ve sonuçlar ↗';home.appendChild(direct);
+ if(!home.firstChild){var button=makeButton('Güncel fikstürü ve sonuçları gör',function(){goto('sport');syncFootball(false);},'p2-button');home.appendChild(button);}
+ syncFootball(false);
 }
+$('footballRefresh').onclick=function(){syncFootball(true);};
+document.addEventListener('visibilitychange',function(){syncFootball(false);});
+setInterval(function(){syncFootball(false);},30000);
 renderSport();
 var holidays=[['Weihnachtsferien','2026-12-23','2027-01-06'],['Osterferien','2027-03-22','2027-04-03'],['Pfingstferien','2027-05-18','2027-05-18'],['Sommerferien','2027-07-19','2027-08-31'],['Herbstferien','2027-10-23','2027-11-06'],['Weihnachtsferien','2027-12-24','2028-01-08'],['Osterferien','2028-04-10','2028-04-22']];
 function renderLife2(){
