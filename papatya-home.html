@@ -365,12 +365,11 @@ function makeButton(label,fn,cls){var b=el('button',cls||'',label);b.type='butto
 function makeEmpty(box,msg){box.appendChild(el('p','empty',msg));}
 function p2row(box,title,meta,badge){var row=el('div','p2-compact-row'),info=el('div');info.appendChild(el('b','',title));if(meta)info.appendChild(el('div','small',meta));row.appendChild(info);if(badge)row.appendChild(el('div','p2-count',badge));box.appendChild(row);return row;}
 $('clubOfficial').href=clubUrl;$('clubOfficialAlt').href=clubUrl;
-/* The official third-party script runs inside an opaque-origin sandbox,
-   isolated from the family dashboard and its localStorage. */
+/* Official widget URL observed from the iframe produced by the registered
+   FUSSBALL.DE widget script. Direct cross-origin embedding isolates the
+   family dashboard while letting official fonts and assets load normally. */
 var footballLoadedAt=0,footballWasOpen=false,footballRefreshMs=300000;
-function footballMarkup(){
- return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer-when-downgrade"><style>html,body{margin:0;padding:0;width:100%;min-height:100%;background:#fff;font:15px Arial,sans-serif;color:#19191e}p{padding:12px;margin:0}</style><scr'+'ipt type="text/javascript" src="https://www.fussball.de/widgets.js"></scr'+'ipt></head><body><div class="fussballde_widget" data-id="8ec02ef1-713d-4115-b35f-efedad1e5ecf" data-type="team-matches" style="width:100%"></div><noscript><p>JavaScript ist erforderlich.</p></noscript></body></html>';
-}
+var footballWidgetUrl='https://next.fussball.de/widget/team-matches/8ec02ef1-713d-4115-b35f-efedad1e5ecf';
 function syncFootball(force){
  var active=$('sport').classList.contains('active')&&!document.hidden;
  if(!active){footballWasOpen=false;return;}
@@ -378,15 +377,11 @@ function syncFootball(force){
  if(force||!footballLoadedAt||(!footballWasOpen&&fresh>=60000)||fresh>=footballRefreshMs){
   var frame=document.createElement('iframe');
   frame.title='FC Gütersloh II · FUSSBALL.DE maçlar ve sonuçlar';
-  frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');
+  frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
   frame.setAttribute('referrerpolicy','no-referrer-when-downgrade');
   frame.setAttribute('scrolling','yes');
   frame.id='footballWidget';
-  if(!('srcdoc' in frame)){
-   $('footballStatus').textContent='Eski tarayıcı bu modülü desteklemiyor. Resmî FUSSBALL.DE bağlantısını kullan.';
-   return;
-  }
-  frame.srcdoc=footballMarkup();
+  frame.src=footballWidgetUrl;
   clear($('footballLive'));$('footballLive').appendChild(frame);
   footballLoadedAt=Date.now();
   var time=new Date(footballLoadedAt);
