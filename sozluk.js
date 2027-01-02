@@ -37,6 +37,14 @@ function file(name,optional=false){
 }
 const direct=e=>unique([...list(e.o),...list(e.t)]), indirect=e=>list(e.x);
 const article=e=>unique([e.a,...list(e.h).map(row=>row[1])].flatMap(list).filter(Boolean)).join(' / ');
+function addArtikel(e, art, btn){
+ const key='papatyam-artikel-import-v1', wordKey=art+'|'+e.w;
+ let items={};try{items=JSON.parse(localStorage.getItem(key))||{};if(Array.isArray(items)||typeof items!=='object')items={}}catch{}
+ const meaning=direct(e).join(' · ')||indirect(e).map(x=>'≈ '+x).join(' · ');
+ items[wordKey]={a:art,w:e.w,p:text(e.p),g:text(e.g),tr:meaning};
+ try{localStorage.setItem(key,JSON.stringify(items));btn.textContent='Atölyede aç';btn.onclick=null;status.textContent=art+' '+e.w+' Artikel Atölyesi’ne eklendi.';btn.addEventListener('click',()=>{location.href='artikel.html?tab=words&q='+encodeURIComponent(e.w)},{once:true});return true}
+ catch{status.textContent='Atölyeye eklenemedi. Tarayıcıda depolama izni gerekebilir.';return false}
+}
 const posLabel={noun:'isim',verb:'fiil',adj:'sıfat',adjective:'sıfat',adv:'zarf',adverb:'zarf',prep:'edat',preposition:'edat',pron:'zamir',pronoun:'zamir',conj:'bağlaç',conjunction:'bağlaç',phrase:'ifade'};
 function weight(e,q,raw){
  const k=fold(e.w);
@@ -131,6 +139,11 @@ function card(e){
   if(list(e.d).length){const defs=el('ul',null,'secondary');defs.lang='de';for(const d of e.d)defs.append(el('li',d));box.append(defs)}
  }
  if(example[e.w]){const snippet=el('p',null,'sample'), de=el('span',example[e.w][0]);de.lang='de';snippet.append(de,el('br'),el('span',example[e.w][1],'secondary'));box.append(snippet)}
+ if(/^(der|die|das)$/.test(art)&&!e.w.includes('|')){
+  const entryButton=el('button','Artikel Atölyesi’ne ekle');entryButton.type='button';
+  entryButton.addEventListener('click',function add(){if(addArtikel(e,art,entryButton))entryButton.removeEventListener('click',add)});
+  box.append(entryButton);
+ }
  const links=el('div',null,'cardlinks'), keyUrl=encodeURIComponent(e.w.replace(/ /g,'_'));
  links.append(link('DE Wiktionary ↗','https://de.wiktionary.org/wiki/'+keyUrl,true),link('TR Wiktionary ↗','https://tr.wiktionary.org/wiki/'+keyUrl,true),link('EN Wiktionary ↗','https://en.wiktionary.org/wiki/'+keyUrl+'#German',true));box.append(links);return box;
 }
@@ -170,3 +183,4 @@ select(params.get('lang')==='tr'?'tr':'de');
 file('meta').then(m=>{
  if(m.count)$('#coverage').textContent=nf.format(m.count)+' Almanca madde'+(m.articles?' · '+nf.format(m.articles)+' artikelli madde':'')+(m.tr?' · '+nf.format(m.tr)+' Türkçe karşılığı olan madde':'')+'. Kapsam kaynakta bulunan biçimlerle sınırlıdır.';
 }).catch(()=>{});
+
